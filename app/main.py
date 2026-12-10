@@ -59,12 +59,20 @@ def is_admin():
         return False
 
 
+_DRIVE_ABS = re.compile(r"^[A-Za-z]:\\")
+_RESERVED_NAMES = (
+    {"con", "prn", "aux", "nul"}
+    | {f"com{i}" for i in range(1, 10)}
+    | {f"lpt{i}" for i in range(1, 10)}
+)
+
+
 def is_local_abs(path):
-    """Разрешает только непустой абсолютный локальный путь (без UNC \\\\server\\share и NUL)."""
+    """Разрешает только локальный абсолютный путь с буквой диска (без UNC и NUL)."""
     if not path or len(path) > 1024 or "\x00" in path:
         return False
     norm = os.path.normpath(winapi._strip_prefix(path))
-    return os.path.isabs(norm) and not norm.startswith("\\\\")
+    return bool(_DRIVE_ABS.match(norm))
 
 
 def safe_static_path(url_path):
@@ -84,8 +92,8 @@ def safe_static_path(url_path):
 
 def safe_filename(name):
     base = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(name or "")).lstrip(".")
-    ext = os.path.splitext(base)[1].lower()
-    if ext not in (".png", ".json") or len(base) > 120:
+    stem, ext = os.path.splitext(base)
+    if ext.lower() not in (".png", ".json") or not stem or stem.lower() in _RESERVED_NAMES or len(base) > 120:
         return None
     return base
 
@@ -148,6 +156,18 @@ def _unwrap_dialog_result(res):
     return res or ""
 
 
+def _tk_dialog(fn):
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        return fn(root, filedialog)
+    finally:
+        root.destroy()
+
+
 def browse_dialog(title="Select application (.exe)", ft_prog="Programs", ft_lnk="Shortcuts", ft_all="All files"):
     win = NATIVE_WIN[0]
     if win is not None:
@@ -156,17 +176,9 @@ def browse_dialog(title="Select application (.exe)", ft_prog="Programs", ft_lnk=
         ft = (f"{ft_prog[:60]} (*.exe)", f"{ft_lnk[:60]} (*.lnk)", f"{ft_all[:60]} (*.*)")
         path = _unwrap_dialog_result(win.create_file_dialog(mode, file_types=ft))
     else:
-        import tkinter as tk
-        from tkinter import filedialog
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-        try:
-            path = filedialog.askopenfilename(
-                parent=root, title=title[:120],
-                filetypes=[(ft_prog[:60], "*.exe"), (ft_lnk[:60], "*.lnk"), (ft_all[:60], "*.*")])
-        finally:
-            root.destroy()
+        path = _tk_dialog(lambda root, fd: fd.askopenfilename(
+            parent=root, title=title[:120],
+            filetypes=[(ft_prog[:60], "*.exe"), (ft_lnk[:60], "*.lnk"), (ft_all[:60], "*.*")]))
     if path and path.lower().endswith(".lnk"):
         path = resolve_lnk(path) or path
     return os.path.normpath(path) if path else ""
@@ -182,16 +194,8 @@ def save_dialog(filename, data):
         path = _unwrap_dialog_result(win.create_file_dialog(
             mode, save_filename=filename, file_types=(f"{label} (*{ext})",)))
     else:
-        import tkinter as tk
-        from tkinter import filedialog
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-        try:
-            path = filedialog.asksaveasfilename(
-                parent=root, initialfile=filename, defaultextension=ext, filetypes=[(label, f"*{ext}")])
-        finally:
-            root.destroy()
+        path = _tk_dialog(lambda root, fd: fd.asksaveasfilename(
+            parent=root, initialfile=filename, defaultextension=ext, filetypes=[(label, f"*{ext}")]))
     if not path:
         return None
     norm = os.path.normpath(path)
@@ -231,7 +235,10 @@ class Handler(BaseHTTPRequestHandler):
     def _valid_host(self):
         host = (self.headers.get("Host") or "").lower()
         port = self.server.server_address[1]
-        return host in (f"127.0.0.1:{port}", f"localhost:{port}")
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return False
+        origin = (self.headers.get("Origin") or "").lower()
+        return not origin or origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}")
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
         if isinstance(body, (dict, list)):
@@ -280,13 +287,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not token_ok(hdr_tok):
                     return self._send(403, {"error": "bad token"})
                 LAST_PING[0] = time.time()
-                return self._api(method, u.path[5:], q)
+                return self._api_get(u.path[5:], q) if method == "GET" else self._api_post(u.path[5:], q)
             if method == "GET":
                 return self._static(u.path)
             return self._send(405, {"error": "method not allowed"})
-        except Exception as e:
-            traceback.print_exc()
+        except OSError as e:
             return self._send(500, {"error": str(e)})
+        except Exception:
+            traceback.print_exc()
+            return self._send(500, {"error": "internal error"})
 
     def _static(self, path):
         full = safe_static_path(path)
@@ -303,43 +312,43 @@ class Handler(BaseHTTPRequestHandler):
             raw = raw.replace(b'<html lang="ru">', b'<html lang="ru" data-theme="dark">', 1)
         self._send(200, raw, ctype)
 
-    def _api(self, method, name, q):
-        if method == "GET":
-            hide = [h for h in q.get("hide", "").split(",") if h]
-            if name == "ping":
-                return self._send(200, {"ok": True})
-            if name == "status":
-                return self._send(200, {
-                    "admin": is_admin(), "self": sys.executable, "version": VERSION,
-                    "frozen": FROZEN, "native": NATIVE_WIN[0] is not None, "prefs": load_prefs(),
-                })
-            if name == "apps":
-                return self._send(200, analyzer.running_apps())
-            if name == "analyze":
-                exe = q.get("exe", "")
-                if not is_local_abs(exe):
-                    return self._send(400, {"error": "invalid exe path"})
-                s = get_session(exe, reset=q.get("reset") == "1")
-                with s.lock:
-                    s.static_scan()
-                    s.runtime_scan()
-                    return self._send(200, s.build_graph(hide))
-            if name == "graph":
-                exe = q.get("exe", "")
-                if not is_local_abs(exe):
-                    return self._send(400, {"error": "invalid exe path"})
-                s = get_session(exe, create=False)
-                if s is None:
-                    return self._send(404, {"error": "session not found"})
-                with s.lock:
-                    return self._send(200, s.build_graph(hide))
-            if name == "size":
-                p = q.get("path", "")
-                if not is_local_abs(p) or not os.path.isdir(p):
-                    return self._send(404, {"error": "folder not found"})
-                return self._send(200, analyzer.folder_size(p))
-            return self._send(404, {"error": "unknown api"})
+    def _api_get(self, name, q):
+        hide = [h for h in q.get("hide", "").split(",") if h]
+        if name == "ping":
+            return self._send(200, {"ok": True})
+        if name == "status":
+            return self._send(200, {
+                "admin": is_admin(), "self": sys.executable, "version": VERSION,
+                "frozen": FROZEN, "native": NATIVE_WIN[0] is not None, "prefs": load_prefs(),
+            })
+        if name == "apps":
+            return self._send(200, analyzer.running_apps())
+        if name == "analyze":
+            exe = q.get("exe", "")
+            if not is_local_abs(exe):
+                return self._send(400, {"error": "invalid exe path"})
+            s = get_session(exe, reset=q.get("reset") == "1")
+            with s.lock:
+                s.static_scan()
+                s.runtime_scan()
+                return self._send(200, s.build_graph(hide))
+        if name == "graph":
+            exe = q.get("exe", "")
+            if not is_local_abs(exe):
+                return self._send(400, {"error": "invalid exe path"})
+            s = get_session(exe, create=False)
+            if s is None:
+                return self._send(404, {"error": "session not found"})
+            with s.lock:
+                return self._send(200, s.build_graph(hide))
+        if name == "size":
+            p = q.get("path", "")
+            if not is_local_abs(p) or not os.path.isdir(p):
+                return self._send(404, {"error": "folder not found"})
+            return self._send(200, analyzer.folder_size(p))
+        return self._send(404, {"error": "unknown api"})
 
+    def _api_post(self, name, q):
         if name == "prefs":
             theme = q.get("theme")
             lang = q.get("lang")
@@ -364,6 +373,8 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_SAVE_BYTES:
                 return self._send(413 if length > MAX_SAVE_BYTES else 400, {"error": "invalid payload size"})
             data = self.rfile.read(length)
+            if len(data) != length:
+                return self._send(400, {"error": "incomplete payload"})
             saved_path = save_dialog(fname, data)
             return self._send(200, {"path": saved_path or ""})
         if name == "browse":
@@ -377,7 +388,8 @@ class Handler(BaseHTTPRequestHandler):
             exe = q.get("exe", "")
             if not is_local_abs(exe) or os.path.splitext(exe)[1].lower() != ".exe" or not os.path.isfile(exe):
                 return self._send(400, {"error": "exe file not found"})
-            os.startfile(os.path.normpath(exe))
+            norm = os.path.normpath(winapi._strip_prefix(exe))
+            subprocess.Popen([norm], cwd=os.path.dirname(norm), close_fds=True)
             return self._send(200, {"ok": True})
         if name == "elevate":
             if relaunch_as_admin():
@@ -388,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
             p = q.get("path", "")
             if not is_local_abs(p):
                 return self._send(400, {"error": "invalid path"})
-            norm = os.path.normpath(p)
+            norm = os.path.normpath(winapi._strip_prefix(p))
             if os.path.isdir(norm):
                 subprocess.Popen(["explorer", norm])
             elif os.path.exists(norm):
@@ -421,18 +433,23 @@ def run_native_window(url):
     win = webview.create_window("FolderWeb", url, width=1460, height=900, min_size=(820, 620), background_color=bg)
     NATIVE_WIN[0] = win
 
+    icon_applied = [False]
+
     def apply_chrome():
         try:
             hwnd = win.native.Handle.ToInt64() if win.native else 0
             if hwnd:
                 NATIVE_HWND[0] = hwnd
-                winapi.set_window_icon(hwnd, ICON_PATH)
-                winapi.set_window_dark_titlebar(hwnd, dark)
+                if not icon_applied[0]:
+                    winapi.set_window_icon(hwnd, ICON_PATH)
+                    icon_applied[0] = True
+                winapi.set_window_dark_titlebar(hwnd, initial_dark())
         except Exception:
             pass
 
     win.events.shown += apply_chrome
     win.events.loaded += apply_chrome
+    win.events.closed += lambda: threading.Timer(1.5, lambda: os._exit(0)).start()
     webview.start(gui="edgechromium", private_mode=False, storage_path=storage, icon=ICON_PATH)
 
 

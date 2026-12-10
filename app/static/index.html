@@ -12,15 +12,24 @@
   <!-- Левая колонка: выбор программы -->
   <aside id="left">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-        <g stroke="currentColor" stroke-width="1.6" fill="none">
-          <path d="M16 16 6 7M16 16 26 6M16 16 27 24M16 16 7 26M16 16v12"/>
+      <svg class="mark" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+        <circle cx="32" cy="32" r="29.8" fill="var(--field)" stroke="var(--ink)" stroke-width="2.4"/>
+        <circle cx="32" cy="32" r="19.2" fill="none" stroke="var(--rule)" stroke-width="1.6"/>
+        <circle cx="32" cy="32" r="12.2" fill="none" stroke="var(--rule)" stroke-width="1" opacity="0.7"/>
+        <g stroke="var(--ink)" stroke-width="2" stroke-linecap="round">
+          <line x1="32" y1="32" x2="18.2" y2="18.7"/>
+          <line x1="32" y1="32" x2="47.1" y2="20.2"/>
+          <line x1="32" y1="32" x2="47.5" y2="43.3"/>
+          <line x1="32" y1="32" x2="28.0" y2="50.8"/>
+          <line x1="32" y1="32" x2="14.2" y2="39.2"/>
         </g>
-        <rect x="12.5" y="12.5" width="7" height="7" fill="currentColor"/>
-        <rect x="4" y="5" width="4" height="4" fill="var(--owned)"/>
-        <rect x="24" y="4" width="4" height="4" fill="var(--shared)"/>
-        <rect x="25" y="22" width="4" height="4" fill="var(--temp)"/>
-        <rect x="5" y="24" width="4" height="4" fill="var(--registry)"/>
+        <circle cx="18.2" cy="18.7" r="4.8" fill="var(--owned)" stroke="var(--field)" stroke-width="1.6"/>
+        <circle cx="47.1" cy="20.2" r="4.5" fill="var(--shared)" stroke="var(--field)" stroke-width="1.6"/>
+        <circle cx="47.5" cy="43.3" r="4.2" fill="var(--temp)" stroke="var(--field)" stroke-width="1.6"/>
+        <circle cx="28.0" cy="50.8" r="3.7" fill="var(--proc)" stroke="var(--field)" stroke-width="1.6"/>
+        <circle cx="14.2" cy="39.2" r="4.1" fill="var(--registry)" stroke="var(--field)" stroke-width="1.6"/>
+        <circle cx="32" cy="32" r="7" fill="var(--ink)" stroke="var(--field)" stroke-width="1.8"/>
+        <circle cx="32" cy="32" r="2.6" fill="var(--field)"/>
       </svg>
       <div>
         <h1 data-i18n="brand">Паутина папок</h1>

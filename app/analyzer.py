@@ -78,7 +78,7 @@ class Session:
     """Накопленные данные об одном приложении (exe)."""
 
     def __init__(self, exe):
-        self.exe = os.path.normpath(exe)
+        self.exe = os.path.normpath(winapi._strip_prefix(exe))
         self.exe_key = K(self.exe)
         self.lock = threading.RLock()
         self.info = winapi.version_info(self.exe) if os.path.exists(self.exe) else {}
@@ -376,7 +376,7 @@ class Session:
                  os.path.join(PROGRAMDATA, r"Microsoft\Windows\Start Menu"),
                  os.path.join(USERPROFILE, "Desktop"), os.path.join(PUBLIC, "Desktop"),
                  os.path.join(APPDATA, r"Microsoft\Internet Explorer\Quick Launch")]
-        needles = [self.exe.lower().encode("utf-16-le"), self.exe.encode("mbcs", "ignore").lower()]
+        needle = self.exe.lower()
         for r in roots:
             for dirpath, _dirs, files in os.walk(r):
                 for f in files:
@@ -385,10 +385,12 @@ class Session:
                     p = os.path.join(dirpath, f)
                     try:
                         with open(p, "rb") as fh:
-                            data = fh.read(1 << 16).lower()
+                            data = fh.read(1 << 16)
                     except OSError:
                         continue
-                    if any(n and n in data for n in needles):
+                    if (needle in data.decode("utf-16-le", "ignore").lower()
+                            or needle in data[1:].decode("utf-16-le", "ignore").lower()
+                            or needle in data.decode("mbcs", "ignore").lower()):
                         self.add_path(p, "shortcut", assume_file=True)
 
     # ---- динамический скан (запущенные процессы) ----------------------------

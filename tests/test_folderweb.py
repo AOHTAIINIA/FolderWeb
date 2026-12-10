@@ -159,11 +159,13 @@ class TestServerSecurity(unittest.TestCase):
 
     def test_is_local_abs(self):
         self.assertTrue(main.is_local_abs(r"C:\Windows\notepad.exe"))
-        for bad in ("", "relative\\a.exe", r"\\server\share\a.exe", "C:\\a\x00.exe", "C:\\" + "a" * 1100):
+        for bad in ("", "relative\\a.exe", "/root/only", "C:drive_rel.exe", r"\\server\share\a.exe", r"\\?\GLOBALROOT\x", "C:\\a\x00.exe", "C:\\" + "a" * 1100):
             self.assertFalse(main.is_local_abs(bad), repr(bad))
 
     def test_host_header_and_security_headers(self):
         st, _, _ = self.req("GET", "/", {"Host": "evil.example:80"})
+        self.assertEqual(st, 403)
+        st, _, _ = self.req("POST", "/api/bye?t=x", {"Origin": "https://evil.example"})
         self.assertEqual(st, 403)
         st, hdrs, _ = self.req("GET", "/")
         self.assertEqual(st, 200)
@@ -271,7 +273,8 @@ class TestServerSecurity(unittest.TestCase):
             else:
                 self.assertEqual(st, 400, bad)
         self.assertEqual(main.safe_filename("../my graph.png"), "my_graph.png")
-        self.assertIsNone(main.safe_filename("payload.exe"))
+        for bad_name in ("payload.exe", "CON.png", "nul.json", "com1.png", ".png"):
+            self.assertIsNone(main.safe_filename(bad_name), bad_name)
 
     def test_release_notes_extract(self):
         notes = release_notes.build_notes(f"v{main.VERSION}")

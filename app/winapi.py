@@ -613,15 +613,20 @@ def set_app_user_model_id(app_id):
 
 
 def set_window_icon(hwnd, ico_path):
-    """Ставит маленькую и большую иконки окна из .ico файла."""
+    """Ставит маленькую и большую иконки окна из .ico файла, освобождая предыдущие HICON."""
     if not hwnd or not ico_path or not os.path.isfile(ico_path):
         return
     WM_SETICON, IMAGE_ICON, LR_LOADFROMFILE = 0x0080, 1, 0x0010
+    fresh = []
     for kind, size in ((0, 16), (1, 48)):
         h = user32.LoadImageW(None, ico_path, IMAGE_ICON, size, size, LR_LOADFROMFILE)
         if h:
             user32.SendMessageW(int(hwnd), WM_SETICON, kind, int(h))
-            _window_icons.append(h)
+            fresh.append(h)
+    if fresh:
+        for old in _window_icons:
+            user32.DestroyIcon(old)
+        _window_icons[:] = fresh
 
 
 def set_window_dark_titlebar(hwnd, dark):

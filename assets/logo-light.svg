@@ -1,17 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 68" width="320" height="68" role="img" aria-label="FolderWeb">
-  <rect x="0.75" y="0.75" width="318.5" height="66.5" fill="#ebe6da" stroke="#c3baa8" stroke-width="1.5"/>
-  <g transform="translate(18, 12)">
-    <rect x="0" y="0" width="44" height="44" fill="#f3efe6" stroke="#1f1d1a" stroke-width="2"/>
-    <g stroke="#1f1d1a" stroke-width="2" fill="none">
-      <path d="M22 22 9 10M22 22 35 9M22 22 36 33M22 22 9 35M22 22v17"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 296 72" width="296" height="72" role="img" aria-label="FolderWeb">
+  <g transform="translate(4, 4)">
+    <circle cx="32" cy="32" r="30.2" fill="#ebe6da" stroke="#1f1d1a" stroke-width="2.2"/>
+    <circle cx="32" cy="32" r="19.2" fill="none" stroke="#bcb2a0" stroke-width="1.5"/>
+    <circle cx="32" cy="32" r="12.2" fill="none" stroke="#bcb2a0" stroke-width="0.9" opacity="0.65"/>
+    <g stroke="#1f1d1a" stroke-width="1.9" stroke-linecap="round">
+      <line x1="32" y1="32" x2="18.2" y2="18.7"/>
+      <line x1="32" y1="32" x2="47.1" y2="20.2"/>
+      <line x1="32" y1="32" x2="47.5" y2="43.3"/>
+      <line x1="32" y1="32" x2="28.0" y2="50.8"/>
+      <line x1="32" y1="32" x2="14.2" y2="39.2"/>
     </g>
-    <rect x="16.5" y="16.5" width="11" height="11" fill="#1f1d1a"/>
-    <rect x="6" y="7" width="6" height="6" fill="#2d6a4a"/>
-    <rect x="32" y="6" width="6" height="6" fill="#2a4c77"/>
-    <rect x="33" y="30" width="6" height="6" fill="#a8661a"/>
-    <rect x="6" y="32" width="6" height="6" fill="#8b2c39"/>
-    <rect x="19.5" y="36" width="5" height="5" fill="#1f1d1a"/>
+    <circle cx="18.2" cy="18.7" r="4.6" fill="#2d6a4a" stroke="#ebe6da" stroke-width="1.6"/>
+    <circle cx="47.1" cy="20.2" r="4.3" fill="#2a4c77" stroke="#ebe6da" stroke-width="1.6"/>
+    <circle cx="47.5" cy="43.3" r="4.1" fill="#a8661a" stroke="#ebe6da" stroke-width="1.6"/>
+    <circle cx="28.0" cy="50.8" r="3.6" fill="#4b4740" stroke="#ebe6da" stroke-width="1.6"/>
+    <circle cx="14.2" cy="39.2" r="4.0" fill="#8b2c39" stroke="#ebe6da" stroke-width="1.6"/>
+    <circle cx="32" cy="32" r="6.8" fill="#1f1d1a" stroke="#ebe6da" stroke-width="1.8"/>
+    <circle cx="32" cy="32" r="2.5" fill="#ebe6da"/>
   </g>
-  <text x="78" y="37" fill="#1f1d1a" font-family="Georgia, Cambria, 'Times New Roman', serif" font-size="27" font-weight="700">FolderWeb</text>
-  <text x="79" y="54" fill="#6e685c" font-family="'Segoe UI', Tahoma, sans-serif" font-size="11.5" letter-spacing="0.4">WINDOWS APPLICATION FOLDER MAP</text>
+  <text x="82" y="39" fill="#1f1d1a" font-family="Georgia, Cambria, 'Times New Roman', serif" font-size="29" font-weight="700">FolderWeb</text>
+  <text x="83" y="56" fill="#6e685c" font-family="'Segoe UI', Tahoma, sans-serif" font-size="11" letter-spacing="0.7">APPLICATION FOLDER MAP</text>
 </svg>

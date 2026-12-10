@@ -135,6 +135,10 @@ function copy(text) { navigator.clipboard?.writeText(text).then(() => toast(t('t
 function setProgress(on) { $('#progress').classList.toggle('hidden', !on); }
 
 const iconCache = new Map(); // lower path -> Image | false | null (loading)
+function iconCacheSet(k, v) {
+  if (iconCache.size >= 512 && !iconCache.has(k)) iconCache.clear();
+  iconCache.set(k, v);
+}
 const isExePath = (p) => !!p && /\.(exe|ico|dll)$/i.test(p);
 function iconUrl(p) { return `/api/icon?path=${encodeURIComponent(p)}&t=${encodeURIComponent(TOKEN)}`; }
 
@@ -154,7 +158,7 @@ document.addEventListener('load', (e) => {
   if (img.naturalWidth > 0) {
     img.parentElement?.classList.add('has-ico');
     if (img.dataset.ikey && !(iconCache.get(img.dataset.ikey) instanceof Image)) {
-      iconCache.set(img.dataset.ikey, img);
+      iconCacheSet(img.dataset.ikey, img);
       G.dirty = true;
     }
   }
@@ -163,7 +167,7 @@ document.addEventListener('load', (e) => {
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.classList.contains('exeimg')) return;
-  if (img.dataset.ikey) iconCache.set(img.dataset.ikey, false);
+  if (img.dataset.ikey) iconCacheSet(img.dataset.ikey, false);
   img.remove();
 }, true);
 
@@ -173,13 +177,13 @@ function getCanvasIcon(p) {
   const cur = iconCache.get(k);
   if (cur instanceof Image && cur.complete && cur.naturalWidth > 0) return cur;
   if (cur !== undefined) return null;
-  iconCache.set(k, null);
+  iconCacheSet(k, null);
   const img = new Image();
   img.onload = () => {
-    iconCache.set(k, img.naturalWidth > 0 ? img : false);
+    iconCacheSet(k, img.naturalWidth > 0 ? img : false);
     G.dirty = true;
   };
-  img.onerror = () => { iconCache.set(k, false); };
+  img.onerror = () => { iconCacheSet(k, false); };
   img.src = iconUrl(p);
   return null;
 }
@@ -384,7 +388,7 @@ $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
   $('#zoomctl').classList.toggle('hidden', !g);
   if (!g) renderList(); else resize();
 }));
-$('#nodeSearch').addEventListener('input', (e) => { state.search = e.target.value.trim().toLowerCase(); G.dirty = true; if (state.view === 'list') renderList(); });
+$('#nodeSearch').addEventListener('input', (e) => { state.search = e.target.value.trim().toLowerCase(); G.searchIdx = -1; G.dirty = true; if (state.view === 'list') renderList(); });
 $('#nodeSearch').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !state.search) return;
   const hits = G.nodes.filter((n) => (n.path || '').toLowerCase().includes(state.search));
@@ -1043,8 +1047,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (!$('#modal').classList.contains('hidden')) closeModal(); else selectNode(null); }
   if (e.key === 'f' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') fit(true);
 });
-setInterval(() => api('ping').catch(() => {}), 10000);
-window.addEventListener('pagehide', () => navigator.sendBeacon(`/api/bye?t=${encodeURIComponent(TOKEN)}`));
+setInterval(() => { if (!state.status.native) api('ping').catch(() => {}); }, 10000);
+window.addEventListener('pagehide', () => {
+  if (!state.status.native) navigator.sendBeacon(`/api/bye?t=${encodeURIComponent(TOKEN)}`);
+});
 api('status').then((s) => {
   state.status = s;
   $('#ver').textContent = t('version', { v: s.version });

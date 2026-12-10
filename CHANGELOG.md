@@ -9,11 +9,16 @@ All notable changes to FolderWeb are documented in this file.
 - Persistent preferences stored in `%LOCALAPPDATA%\FolderWeb\prefs.json` so theme and language survive dynamic port changes.
 - Native Save As dialog (`POST /api/save`) for PNG and JSON exports inside the desktop window, and immediate shutdown on closing the window.
 - Release workflow now publishes the matching section from `CHANGELOG.md` and the `FolderWeb.exe` SHA-256 digest via `scripts/release_notes.py`.
-- Adaptive light/dark SVG logo and real application screenshots in `README.md` and `README.ru.md`.
+- Adaptive light/dark round SVG logo, matching circular `icon.ico`, and real application screenshots in `README.md` and `README.ru.md`.
+
+### Fixed
+- Prevented GDI `HICON` handle accumulation in `set_window_icon` and re-read saved theme in `apply_chrome` so reloading keeps the matching dark/light title bar.
+- Handled non-ASCII `.lnk` shortcut targets without corrupting UTF-16-LE bytes during lowercase matching.
+- Normalized `\\?\` prefixes in `Session.__init__`, reset search cycle index on query edits, and capped the client `iconCache` size.
 
 ### Security
 - Replaced `startswith` static-path check with `unquote`, NUL/backslash rejection, and `os.path.commonpath`.
-- Moved side-effecting endpoints (`browse`, `launch`, `open`, `elevate`) to `POST`, restricted `/api/launch` to local `.exe` files, rejected UNC paths, added `Host` header validation, `hmac.compare_digest` token verification, strict `CSP` (`script-src 'self'`), `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`.
+- Moved side-effecting endpoints (`browse`, `launch`, `open`, `elevate`) to `POST`, launched executables via `subprocess.Popen` with the target folder as `cwd` instead of `os.startfile`, required drive-letter absolute paths (`^[A-Za-z]:\`), blocked Windows reserved device names in `safe_filename`, verified full `Content-Length` reads in `/api/save`, added `Host` and `Origin` header validation, `hmac.compare_digest` token verification, strict `CSP` (`script-src 'self'`), `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`.
 - Scrubbed the session token from `location.search` via `history.replaceState` after storing it in `sessionStorage`.
 
 ## [1.2.0] - 2026-12-10
