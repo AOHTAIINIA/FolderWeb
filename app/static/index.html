@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FolderWeb</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- Левая колонка: выбор программы -->
+  <aside id="left">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.6" fill="none">
+          <path d="M16 16 6 7M16 16 26 6M16 16 27 24M16 16 7 26M16 16v12"/>
+        </g>
+        <rect x="12.5" y="12.5" width="7" height="7" fill="currentColor"/>
+        <rect x="4" y="5" width="4" height="4" fill="var(--owned)"/>
+        <rect x="24" y="4" width="4" height="4" fill="var(--shared)"/>
+        <rect x="25" y="22" width="4" height="4" fill="var(--temp)"/>
+        <rect x="5" y="24" width="4" height="4" fill="var(--registry)"/>
+      </svg>
+      <div>
+        <h1 data-i18n="brand">Паутина папок</h1>
+        <div class="sub" data-i18n="tagline">какие папки использует программа</div>
+      </div>
+    </div>
+
+    <div class="prefs">
+      <select id="langSelect" class="select" data-i18n-title="langTitle" aria-label="Language"></select>
+      <button id="btnTheme" class="btn quiet" data-i18n-title="themeTitle"></button>
+    </div>
+
+    <button id="btnBrowse" class="btn primary wide" data-i18n="chooseExeLong">Выбрать .exe на компьютере</button>
+    <input id="exeInput" class="field" data-i18n-ph="exePlaceholder" spellcheck="false">
+
+    <div class="sectionhead">
+      <span data-i18n="runningApps">Запущенные программы</span>
+      <button id="btnRefreshApps" class="linkbtn" data-i18n="refresh">обновить</button>
+    </div>
+    <input id="appSearch" class="field" data-i18n-ph="searchApp" spellcheck="false">
+    <label class="check"><input type="checkbox" id="showBg"> <span data-i18n="showBg">показывать фоновые и системные</span></label>
+    <div id="appList" class="applist"></div>
+
+    <footer class="legal">
+      <button class="linkbtn" data-doc="privacy" data-i18n="privacy">Политика данных</button>
+      <button class="linkbtn" data-doc="terms" data-i18n="terms">Условия (оферта)</button>
+      <span id="ver" class="muted"></span>
+    </footer>
+  </aside>
+
+  <!-- Центр -->
+  <main id="center">
+    <header id="topbar">
+      <div id="target" class="target empty">
+        <div class="tico"><span>?</span></div>
+        <div class="tmeta">
+          <div class="tname" data-i18n="noApp">Программа не выбрана</div>
+          <div class="tpath" data-i18n="noAppSub">Выберите программу в списке слева</div>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="btnScan" class="btn" disabled data-i18n="scan" data-i18n-title="scanTitle">Скан</button>
+        <button id="btnLive" class="btn" disabled data-i18n="watch" data-i18n-title="watchTitle">Наблюдать</button>
+        <button id="btnLaunch" class="btn" disabled data-i18n="launch" data-i18n-title="launchTitle">Запустить</button>
+        <button id="btnReset" class="btn quiet" disabled data-i18n="reset" data-i18n-title="resetTitle">Сброс</button>
+      </div>
+    </header>
+
+    <div id="filterbar">
+      <div class="chips" id="chips">
+        <button class="chip on" data-cat="owned"><i style="--c:var(--owned)"></i><span data-i18n="chipOwned">Свои</span> <b data-count="owned">0</b></button>
+        <button class="chip on" data-cat="shared"><i style="--c:var(--shared)"></i><span data-i18n="chipShared">Чужие и общие</span> <b data-count="shared">0</b></button>
+        <button class="chip on" data-cat="temp"><i style="--c:var(--temp)"></i><span data-i18n="chipTemp">Временные</span> <b data-count="temp">0</b></button>
+        <button class="chip" data-cat="system"><i style="--c:var(--system)"></i><span data-i18n="chipSystem">Windows</span> <b data-count="system">0</b></button>
+        <span class="sep"></span>
+        <button class="chip on" data-layer="proc"><i class="hex" style="--c:var(--proc)"></i><span data-i18n="chipProc">Процессы</span></button>
+        <button class="chip on" data-layer="registry"><i class="dia" style="--c:var(--registry)"></i><span data-i18n="chipReg">Реестр</span></button>
+        <button class="chip on" data-layer="access"><i class="line"></i><span data-i18n="chipAccess">Связи доступа</span></button>
+        <button class="chip" data-layer="labels"><i class="txt" data-i18n="labelGlyph">Аа</i><span data-i18n="chipLabels">Все подписи</span></button>
+      </div>
+      <div class="viewtabs">
+        <input id="nodeSearch" class="field small" data-i18n-ph="searchFolder" spellcheck="false">
+        <button class="tab on" data-view="graph" data-i18n="viewGraph">Паутина</button>
+        <button class="tab" data-view="list" data-i18n="viewList">Список</button>
+      </div>
+    </div>
+
+    <div id="stage">
+      <div id="progress" class="hidden"><span></span></div>
+      <canvas id="canvas"></canvas>
+      <div id="listView" class="hidden"></div>
+      <div id="tooltip" class="hidden"></div>
+
+      <div id="empty" class="overlay">
+        <div class="hero">
+          <div class="kicker" data-i18n="brand">Паутина папок</div>
+          <h2><span data-i18n="heroTitle1">Выберите программу,</span><br><span data-i18n="heroTitle2">чтобы увидеть её папки</span></h2>
+          <p data-i18n="heroBody"></p>
+          <div class="herobtns">
+            <button id="btnDemo" class="btn primary" data-i18n="demoBtn"></button>
+            <button id="btnBrowse2" class="btn" data-i18n="chooseExe"></button>
+          </div>
+          <p class="muted small" data-i18n="heroNote"></p>
+        </div>
+      </div>
+
+      <div id="graphSkeleton" class="overlay hidden">
+        <svg viewBox="0 0 600 400" width="600" height="400" aria-hidden="true">
+          <g class="sk-lines" stroke-width="1.5">
+            <path d="M300 200 170 110M300 200 440 100M300 200 470 270M300 200 160 300M300 200 310 340
+                     M170 110 110 70M170 110 120 150M440 100 520 60M440 100 510 140M470 270 540 300M160 300 90 330"/>
+          </g>
+          <g class="sk-nodes">
+            <rect x="286" y="186" width="28" height="28"/>
+            <rect x="162" y="102" width="16" height="16"/><rect x="432" y="92" width="16" height="16"/>
+            <rect x="462" y="262" width="16" height="16"/><rect x="152" y="292" width="16" height="16"/>
+            <rect x="303" y="333" width="14" height="14"/>
+            <rect x="105" y="65" width="10" height="10"/><rect x="115" y="145" width="10" height="10"/>
+            <rect x="515" y="55" width="10" height="10"/><rect x="505" y="135" width="10" height="10"/>
+            <rect x="535" y="295" width="10" height="10"/><rect x="85" y="325" width="10" height="10"/>
+          </g>
+        </svg>
+        <div class="sk-caption" data-i18n="skCaption"></div>
+      </div>
+
+      <div id="legend">
+        <div><i class="sw sq" style="--c:var(--app)"></i><span data-i18n="legApp"></span></div>
+        <div><i class="sw hex" style="--c:var(--proc)"></i><span data-i18n="legProc"></span></div>
+        <div><i class="sw sq" style="--c:var(--owned)"></i><span data-i18n="legOwned"></span></div>
+        <div><i class="sw sq" style="--c:var(--shared)"></i><span data-i18n="legShared"></span></div>
+        <div><i class="sw sq" style="--c:var(--temp)"></i><span data-i18n="legTemp"></span></div>
+        <div><i class="sw sq" style="--c:var(--system)"></i><span data-i18n="legSystem"></span></div>
+        <div><i class="sw dia" style="--c:var(--registry)"></i><span data-i18n="legReg"></span></div>
+        <div><i class="sw hollow"></i><span data-i18n="legPath"></span></div>
+      </div>
+      <div id="zoomctl">
+        <button id="zIn" data-i18n-title="zoomInTitle">+</button>
+        <button id="zOut" data-i18n-title="zoomOutTitle">&minus;</button>
+        <button id="zFit" data-i18n="zoomFit" data-i18n-title="zoomFitTitle"></button>
+        <button id="exportPng" data-i18n-title="exportPngTitle">PNG</button>
+        <button id="exportJson" data-i18n-title="exportJsonTitle">JSON</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Правая колонка: подробности -->
+  <aside id="right">
+    <div id="details"></div>
+  </aside>
+</div>
+
+<div id="modal" class="hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheethead"><h2 id="modalTitle"></h2><button id="modalClose" class="btn quiet" data-i18n="close"></button></div>
+    <div id="modalBody" class="doc"></div>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+<script src="/i18n.js"></script>
+<script src="/docs.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
