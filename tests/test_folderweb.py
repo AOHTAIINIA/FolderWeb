@@ -257,12 +257,16 @@ class TestServerSecurity(unittest.TestCase):
             try:
                 main.DATA_DIR = td
                 main.PREFS_PATH = os.path.join(td, "prefs.json")
-                st, _, body = self.req("POST", "/api/prefs?theme=dark&lang=ja", self.auth())
+                st, _, body = self.req("POST", "/api/prefs?theme=dark&lang=ja&layout=radial", self.auth())
                 self.assertEqual(st, 200)
-                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja"})
-                st, _, body = self.req("POST", "/api/prefs?theme=neon&lang=xx", self.auth())
+                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja", "layout": "radial"})
+                st, _, body = self.req("POST", "/api/prefs?theme=neon&lang=xx&layout=spiral", self.auth())
                 self.assertEqual(st, 200)
-                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja"})
+                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja", "layout": "radial"})
+                saved = main.save_prefs(add_recent=r"C:\Apps\Demo.exe")
+                self.assertEqual(saved["recent"], [r"C:\Apps\Demo.exe"])
+                saved = main.save_prefs(add_recent=r"\\evil\share\x.exe")
+                self.assertEqual(saved["recent"], [r"C:\Apps\Demo.exe"])
             finally:
                 main.DATA_DIR, main.PREFS_PATH = old_dir, old_path
 

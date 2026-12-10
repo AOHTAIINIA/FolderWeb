@@ -2,6 +2,20 @@
 
 All notable changes to FolderWeb are documented in this file.
 
+## [1.4.0] - 2026-12-10
+### Added
+- Grouped **Tree** view (`Graph | Tree | List`) displaying owned data roots with collapsible subfolders, shared/temporary/Windows groups, the nested process tree with live icons, and registry keys with inline Open, Copy, and Size buttons.
+- **Radial (Rings)** graph layout with concentric guide rings alongside a deterministic **sectored force** layout, smoothly animated on switch and saved in `prefs.json`.
+- Screen-space label collision avoidance so important graph labels never stack on top of each other.
+- Right-click context menu on graph nodes, tree rows, and table rows (Open in Explorer, Copy path, Calculate size, Locate on graph, Analyze separately).
+- Source filter dropdown (open files, loaded DLLs, install folder, executable, working directory, command line, name match, registry, shortcut) and unified search matching folder paths, observed filenames, and process names.
+- **Measure all** batch folder sizing for owned data roots with proportional usage bars, cached results across views, and a unique total (excluding nested roots to avoid double counting).
+- **Running / Recent** tabs in the left sidebar storing the last 6 analyzed executables in `%LOCALAPPDATA%\FolderWeb\prefs.json`.
+- **Back to summary** link, clickable ancestor breadcrumbs, clickable process chips in the details panel, clickable category filter rows in the summary ledger, click-to-copy header path, collapsible details panel toggle, live scan status bar, and `Admin` indicator badge.
+
+### Fixed
+- Encoded `16, 24, 32, 48, 64` frames inside `build/icon.ico` as uncompressed 32-bit BGRA BMP-DIB with 1-bit AND masks (keeping PNG for `128` and `256`) so Windows Explorer and desktop shortcuts pick up the updated circular icon reliably.
+
 ## [1.3.5] - 2026-12-10
 ### Added
 - New round circular logo with anti-aliased edges and double orbital rings across `build/icon.ico`, adaptive `assets/logo-light.svg` / `assets/logo-dark.svg`, and the app header.

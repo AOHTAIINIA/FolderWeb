@@ -41,8 +41,10 @@ MAX_SESSIONS = 32
 MAX_SAVE_BYTES = 25 * 1024 * 1024
 LAST_PING = [time.time()]
 IDLE_TIMEOUT = 90
-VERSION = "1.3.5"
+VERSION = "1.4.0"
 VALID_LANGS = {"ru", "en", "es", "pl", "uk", "zh", "ja", "ko"}
+VALID_LAYOUTS = {"force", "radial"}
+MAX_RECENT = 6
 NATIVE_WIN = [None]
 NATIVE_HWND = [0]
 
@@ -111,17 +113,39 @@ def load_prefs():
             out["theme"] = d["theme"]
         if d.get("lang") in VALID_LANGS:
             out["lang"] = d["lang"]
+        if d.get("layout") in VALID_LAYOUTS:
+            out["layout"] = d["layout"]
+        rec = d.get("recent")
+        if isinstance(rec, list):
+            clean = []
+            seen = set()
+            for item in rec:
+                if isinstance(item, str) and is_local_abs(item):
+                    norm = os.path.normpath(winapi._strip_prefix(item))
+                    if norm.lower() not in seen:
+                        seen.add(norm.lower())
+                        clean.append(norm)
+                        if len(clean) >= MAX_RECENT:
+                            break
+            if clean:
+                out["recent"] = clean
         return out
     except (OSError, ValueError, TypeError):
         return {}
 
 
-def save_prefs(theme=None, lang=None):
+def save_prefs(theme=None, lang=None, layout=None, add_recent=None):
     cur = load_prefs()
     if theme in ("light", "dark"):
         cur["theme"] = theme
     if lang in VALID_LANGS:
         cur["lang"] = lang
+    if layout in VALID_LAYOUTS:
+        cur["layout"] = layout
+    if add_recent and is_local_abs(add_recent):
+        norm = os.path.normpath(winapi._strip_prefix(add_recent))
+        prev = [p for p in cur.get("recent", []) if p.lower() != norm.lower()]
+        cur["recent"] = ([norm] + prev)[:MAX_RECENT]
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(PREFS_PATH, "w", encoding="utf-8") as f:
@@ -328,6 +352,8 @@ class Handler(BaseHTTPRequestHandler):
             if not is_local_abs(exe):
                 return self._send(400, {"error": "invalid exe path"})
             s = get_session(exe, reset=q.get("reset") == "1")
+            if os.path.isfile(exe):
+                save_prefs(add_recent=exe)
             with s.lock:
                 s.static_scan()
                 s.runtime_scan()
@@ -352,7 +378,8 @@ class Handler(BaseHTTPRequestHandler):
         if name == "prefs":
             theme = q.get("theme")
             lang = q.get("lang")
-            saved = save_prefs(theme=theme, lang=lang)
+            layout = q.get("layout")
+            saved = save_prefs(theme=theme, lang=lang, layout=layout)
             if theme in ("light", "dark") and NATIVE_HWND[0]:
                 winapi.set_window_dark_titlebar(NATIVE_HWND[0], theme == "dark")
             title = (q.get("title") or "").strip()[:80]

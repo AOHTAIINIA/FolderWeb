@@ -88,17 +88,25 @@ def sample(x, y, aa, small):
     return px
 
 
-def render(size):
+def render_pixels(size):
     aa = 1.15 / size
     small = size <= 24
-    rows = bytearray()
+    out = bytearray()
     for j in range(size):
-        rows.append(0)
         y = (j + 0.5) / size
         for i in range(size):
             x = (i + 0.5) / size
             r, g, b, a = sample(x, y, aa, small)
-            rows.extend((int(round(r)), int(round(g)), int(round(b)), int(round(a * 255))))
+            out.extend((int(round(r)), int(round(g)), int(round(b)), int(round(a * 255))))
+    return out
+
+
+def encode_png(size, rgba):
+    stride = size * 4
+    rows = bytearray()
+    for j in range(size):
+        rows.append(0)
+        rows.extend(rgba[j * stride:(j + 1) * stride])
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
@@ -107,9 +115,37 @@ def render(size):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
 
 
+def encode_bmp_dib(size, rgba):
+    """Классический 32-bit BGRA bottom-up DIB + 1-bit AND-маска для совместимости с Windows Shell."""
+    hdr = struct.pack("<IIIHHIIIIII", 40, size, size * 2, 1, 32, 0, size * size * 4, 0, 0, 0, 0)
+    xor = bytearray()
+    and_row_bytes = ((size + 31) // 32) * 4
+    and_mask = bytearray()
+    for j in range(size - 1, -1, -1):
+        row = bytearray(and_row_bytes)
+        base = j * size * 4
+        for i in range(size):
+            r, g, b, a = rgba[base + i * 4:base + i * 4 + 4]
+            xor.extend((b, g, r, a))
+            if a < 128:
+                row[i // 8] |= 1 << (7 - (i % 8))
+        and_mask.extend(row)
+    return hdr + bytes(xor) + bytes(and_mask)
+
+
 def main():
     sizes = [16, 24, 32, 48, 64, 128, 256]
-    imgs = [render(s) for s in sizes]
+    imgs = []
+    preview_png = None
+    for s in sizes:
+        rgba = render_pixels(s)
+        if s >= 128:
+            data = encode_png(s, rgba)
+            if s == 256:
+                preview_png = data
+        else:
+            data = encode_bmp_dib(s, rgba)
+        imgs.append(data)
     out = struct.pack("<HHH", 0, 1, len(sizes))
     offset = 6 + 16 * len(sizes)
     for s, data in zip(sizes, imgs):
@@ -120,8 +156,8 @@ def main():
     with open(os.path.join(here, "icon.ico"), "wb") as f:
         f.write(out)
     with open(os.path.join(here, "icon_preview.png"), "wb") as f:
-        f.write(imgs[-1])
-    print("icon.ico ok")
+        f.write(preview_png)
+    print("icon.ico ok (BMP 16-64 + PNG 128-256)")
 
 
 if __name__ == "__main__":

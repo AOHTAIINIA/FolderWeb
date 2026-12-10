@@ -42,20 +42,24 @@
       <button id="btnTheme" class="btn quiet" data-i18n-title="themeTitle"></button>
     </div>
 
-    <button id="btnBrowse" class="btn primary wide" data-i18n="chooseExeLong">Выбрать .exe на компьютере</button>
+    <button id="btnBrowse" class="btn primary wide" data-i18n="chooseExeLong"></button>
     <input id="exeInput" class="field" data-i18n-ph="exePlaceholder" spellcheck="false">
 
-    <div class="sectionhead">
-      <span data-i18n="runningApps">Запущенные программы</span>
-      <button id="btnRefreshApps" class="linkbtn" data-i18n="refresh">обновить</button>
+    <div class="listbar">
+      <div class="subtabs">
+        <button class="subtab on" data-apptab="running"><span data-i18n="tabRunning"></span> <b id="runCount"></b></button>
+        <button class="subtab" data-apptab="recent"><span data-i18n="tabRecent"></span> <b id="recCount"></b></button>
+      </div>
+      <button id="btnRefreshApps" class="linkbtn" data-i18n="refresh"></button>
     </div>
     <input id="appSearch" class="field" data-i18n-ph="searchApp" spellcheck="false">
-    <label class="check"><input type="checkbox" id="showBg"> <span data-i18n="showBg">показывать фоновые и системные</span></label>
+    <label id="bgWrap" class="check"><input type="checkbox" id="showBg"> <span data-i18n="showBg"></span></label>
     <div id="appList" class="applist"></div>
 
     <footer class="legal">
-      <button class="linkbtn" data-doc="privacy" data-i18n="privacy">Политика данных</button>
-      <button class="linkbtn" data-doc="terms" data-i18n="terms">Условия (оферта)</button>
+      <button class="linkbtn" data-doc="privacy" data-i18n="privacy"></button>
+      <button class="linkbtn" data-doc="terms" data-i18n="terms"></button>
+      <span id="adminTag" class="admintag hidden" data-i18n="adminBadge"></span>
       <span id="ver" class="muted"></span>
     </footer>
   </aside>
@@ -66,47 +70,65 @@
       <div id="target" class="target empty">
         <div class="tico"><span>?</span></div>
         <div class="tmeta">
-          <div class="tname" data-i18n="noApp">Программа не выбрана</div>
-          <div class="tpath" data-i18n="noAppSub">Выберите программу в списке слева</div>
+          <div class="tname" data-i18n="noApp"></div>
+          <div class="tpath" data-i18n="noAppSub"></div>
         </div>
       </div>
       <div class="tools">
-        <button id="btnScan" class="btn" disabled data-i18n="scan" data-i18n-title="scanTitle">Скан</button>
-        <button id="btnLive" class="btn" disabled data-i18n="watch" data-i18n-title="watchTitle">Наблюдать</button>
-        <button id="btnLaunch" class="btn" disabled data-i18n="launch" data-i18n-title="launchTitle">Запустить</button>
-        <button id="btnReset" class="btn quiet" disabled data-i18n="reset" data-i18n-title="resetTitle">Сброс</button>
+        <button id="btnScan" class="btn" disabled data-i18n="scan" data-i18n-title="scanTitle"></button>
+        <button id="btnLive" class="btn" disabled data-i18n="watch" data-i18n-title="watchTitle"></button>
+        <button id="btnLaunch" class="btn" disabled data-i18n="launch" data-i18n-title="launchTitle"></button>
+        <button id="btnReset" class="btn quiet" disabled data-i18n="reset" data-i18n-title="resetTitle"></button>
+        <span class="sep"></span>
+        <button id="btnPanel" class="btn quiet on" data-i18n="panelToggle" data-i18n-title="panelToggleTitle"></button>
       </div>
     </header>
 
     <div id="filterbar">
-      <div class="chips" id="chips">
-        <button class="chip on" data-cat="owned"><i style="--c:var(--owned)"></i><span data-i18n="chipOwned">Свои</span> <b data-count="owned">0</b></button>
-        <button class="chip on" data-cat="shared"><i style="--c:var(--shared)"></i><span data-i18n="chipShared">Чужие и общие</span> <b data-count="shared">0</b></button>
-        <button class="chip on" data-cat="temp"><i style="--c:var(--temp)"></i><span data-i18n="chipTemp">Временные</span> <b data-count="temp">0</b></button>
-        <button class="chip" data-cat="system"><i style="--c:var(--system)"></i><span data-i18n="chipSystem">Windows</span> <b data-count="system">0</b></button>
+      <div class="barleft">
+        <div class="seg" role="tablist">
+          <button class="tab on" data-view="graph" data-i18n="viewGraph"></button>
+          <button class="tab" data-view="tree" data-i18n="viewTree"></button>
+          <button class="tab" data-view="list" data-i18n="viewList"></button>
+        </div>
         <span class="sep"></span>
-        <button class="chip on" data-layer="proc"><i class="hex" style="--c:var(--proc)"></i><span data-i18n="chipProc">Процессы</span></button>
-        <button class="chip on" data-layer="registry"><i class="dia" style="--c:var(--registry)"></i><span data-i18n="chipReg">Реестр</span></button>
-        <button class="chip on" data-layer="access"><i class="line"></i><span data-i18n="chipAccess">Связи доступа</span></button>
-        <button class="chip" data-layer="labels"><i class="txt" data-i18n="labelGlyph">Аа</i><span data-i18n="chipLabels">Все подписи</span></button>
+        <div class="chips" id="chips">
+          <button class="chip on" data-cat="owned"><i style="--c:var(--owned)"></i><span data-i18n="chipOwned"></span> <b data-count="owned">0</b></button>
+          <button class="chip on" data-cat="shared"><i style="--c:var(--shared)"></i><span data-i18n="chipShared"></span> <b data-count="shared">0</b></button>
+          <button class="chip on" data-cat="temp"><i style="--c:var(--temp)"></i><span data-i18n="chipTemp"></span> <b data-count="temp">0</b></button>
+          <button class="chip" data-cat="system"><i style="--c:var(--system)"></i><span data-i18n="chipSystem"></span> <b data-count="system">0</b></button>
+        </div>
       </div>
-      <div class="viewtabs">
-        <input id="nodeSearch" class="field small" data-i18n-ph="searchFolder" spellcheck="false">
-        <button class="tab on" data-view="graph" data-i18n="viewGraph">Паутина</button>
-        <button class="tab" data-view="list" data-i18n="viewList">Список</button>
+      <div class="barright">
+        <select id="srcFilter" class="select compact" data-i18n-title="sourceFilterTitle" aria-label="Source filter"></select>
+        <input id="nodeSearch" class="field small" data-i18n-ph="searchAllPh" spellcheck="false">
       </div>
     </div>
 
     <div id="stage">
       <div id="progress" class="hidden"><span></span></div>
       <canvas id="canvas"></canvas>
+      <div id="treeView" class="hidden"></div>
       <div id="listView" class="hidden"></div>
       <div id="tooltip" class="hidden"></div>
 
+      <!-- Плавающая панель настроек самого графа -->
+      <div id="graphctl" class="hidden">
+        <div class="seg tight">
+          <button class="gmode on" data-layout="force" data-i18n="layoutForce" data-i18n-title="layoutForceTitle"></button>
+          <button class="gmode" data-layout="radial" data-i18n="layoutRadial" data-i18n-title="layoutRadialTitle"></button>
+        </div>
+        <span class="sep"></span>
+        <button class="gchip on" data-layer="proc"><i class="hex" style="--c:var(--proc)"></i><span data-i18n="chipProc"></span></button>
+        <button class="gchip on" data-layer="registry"><i class="dia" style="--c:var(--registry)"></i><span data-i18n="chipReg"></span></button>
+        <button class="gchip on" data-layer="access"><i class="line"></i><span data-i18n="chipAccess"></span></button>
+        <button class="gchip" data-layer="labels"><i class="txt" data-i18n="labelGlyph"></i><span data-i18n="chipLabels"></span></button>
+      </div>
+
       <div id="empty" class="overlay">
         <div class="hero">
-          <div class="kicker" data-i18n="brand">Паутина папок</div>
-          <h2><span data-i18n="heroTitle1">Выберите программу,</span><br><span data-i18n="heroTitle2">чтобы увидеть её папки</span></h2>
+          <div class="kicker" data-i18n="brand"></div>
+          <h2><span data-i18n="heroTitle1"></span><br><span data-i18n="heroTitle2"></span></h2>
           <p data-i18n="heroBody"></p>
           <div class="herobtns">
             <button id="btnDemo" class="btn primary" data-i18n="demoBtn"></button>
@@ -145,6 +167,7 @@
         <div><i class="sw dia" style="--c:var(--registry)"></i><span data-i18n="legReg"></span></div>
         <div><i class="sw hollow"></i><span data-i18n="legPath"></span></div>
       </div>
+      <div id="statusbar" class="hidden"></div>
       <div id="zoomctl">
         <button id="zIn" data-i18n-title="zoomInTitle">+</button>
         <button id="zOut" data-i18n-title="zoomOutTitle">&minus;</button>
@@ -161,6 +184,7 @@
   </aside>
 </div>
 
+<div id="ctxmenu" class="hidden" role="menu"></div>
 <div id="modal" class="hidden" role="dialog" aria-modal="true">
   <div class="sheet">
     <div class="sheethead"><h2 id="modalTitle"></h2><button id="modalClose" class="btn quiet" data-i18n="close"></button></div>

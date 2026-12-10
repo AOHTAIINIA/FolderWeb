@@ -15,6 +15,9 @@ Windows desktop utility that picks any running application or `.exe` file and re
 **Dark theme (warm charcoal)**
 ![FolderWeb dark theme](assets/screenshot-dark.png)
 
+**Grouped Tree view & details**
+![FolderWeb tree view](assets/screenshot-tree.png)
+
 **Light theme (warm paper)**
 ![FolderWeb light theme](assets/screenshot-light.png)
 
@@ -25,7 +28,10 @@ Windows desktop utility that picks any running application or `.exe` file and re
 - Separates app-owned folders, shared/external folders, temporary folders, and Windows system paths.
 - Extracts real application icons from `.exe` resources for the app list, header, details panel, and graph nodes.
 - Watch mode rescans every 3 seconds and highlights newly accessed folders as you use the target app.
-- Light (warm paper) and dark (warm charcoal) themes, saved in `%LOCALAPPDATA%\FolderWeb\prefs.json`.
+- Three synchronized views: interactive **Graph** (sectored force and concentric radial rings with label collision avoidance), grouped collapsible **Tree**, and sortable **List** with right-click context menu.
+- Source filter (open files, loaded DLLs, install root, registry, shortcuts, command line, working dir) and unified search across folder paths, observed filenames, and process names.
+- Batch **Measure all** sizing for app-owned roots with unique total (avoiding double counting nested roots), cached results across views, breadcrumbs, back-to-summary navigation, and collapsible details panel.
+- **Running / Recent** tabs in the sidebar (stores the last 6 analyzed executables, theme, language, and layout in `%LOCALAPPDATA%\FolderWeb\prefs.json`).
 - Built-in translations for 8 languages: English, Russian, Spanish, Polish, Ukrainian, Simplified Chinese, Japanese, and Korean.
 - Sortable table view, folder search, on-demand folder size calculation, PNG and JSON export, live self-analysis demo, and one-click elevation to administrator.
 
@@ -61,8 +67,8 @@ python -m unittest discover -s tests -v
 ## Creating a GitHub release
 Update `VERSION` in `app/main.py`, `build/version_info.txt`, and add a matching `## [X.Y.Z]` section to [CHANGELOG.md](CHANGELOG.md). Pushing tag `vX.Y.Z` triggers `.github/workflows/release.yml`, which runs all checks, builds `FolderWeb.exe`, generates `SHA256SUMS.txt`, copies the matching section of `CHANGELOG.md` into the release description, and publishes the GitHub Release:
 ```powershell
-git tag v1.3.5
-git push origin v1.3.5
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 ## Notes and privacy
