@@ -13,8 +13,8 @@ def check_python():
     files = (
         list((ROOT / "app").glob("*.py"))
         + list((ROOT / "build").glob("*.py"))
+        + list((ROOT / "scripts").glob("*.py"))
         + list((ROOT / "tests").glob("*.py"))
-        + [pathlib.Path(__file__)]
     )
     for f in sorted(files):
         try:
@@ -167,11 +167,24 @@ def check_static_rules():
                 errors.append(f"{p.name}: forbidden {name}: {hits[:5]}")
 
 
+def check_changelog_version():
+    main_py = (ROOT / "app" / "main.py").read_text("utf-8")
+    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', main_py, re.M)
+    if not m:
+        errors.append("main.py: VERSION constant not found")
+        return
+    ver = m.group(1)
+    cl = (ROOT / "CHANGELOG.md").read_text("utf-8")
+    if not re.search(rf"^## \[{re.escape(ver)}\]", cl, re.M):
+        errors.append(f"CHANGELOG.md: missing heading for version [{ver}]")
+
+
 def main():
     check_python()
     check_i18n()
     check_docs()
     check_static_rules()
+    check_changelog_version()
     if errors:
         for e in errors:
             print("FAIL:", e)

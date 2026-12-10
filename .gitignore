@@ -2,6 +2,7 @@
 dist/
 build/work/
 build/icon_preview.png
+build/release_notes.md
 *.spec
 
 # Python

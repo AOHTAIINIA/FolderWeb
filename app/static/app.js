@@ -37,12 +37,17 @@ function readThemeColors() {
 }
 function isDark() { return document.documentElement.dataset.theme === 'dark'; }
 function syncThemeBtn() { $('#btnTheme').textContent = isDark() ? t('themeLight') : t('themeDark'); }
+function syncPrefs() {
+  if (!TOKEN) return;
+  api('prefs', { theme: isDark() ? 'dark' : 'light', lang: state.lang, title: t('brand') }, 'POST').catch(() => {});
+}
 function setTheme(dark) {
   if (dark) document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
   try { localStorage.setItem('fw_theme', dark ? 'dark' : 'light'); } catch {}
   readThemeColors();
   syncThemeBtn();
+  syncPrefs();
   G.dirty = true;
   if (state.data) { renderDetails(); if (state.view === 'list') renderList(); }
 }
@@ -107,6 +112,7 @@ langSelect.addEventListener('change', () => {
   state.lang = langSelect.value;
   try { localStorage.setItem('fw_lang', state.lang); } catch {}
   applyI18n();
+  syncPrefs();
 });
 
 /* =====================================================================
@@ -1003,7 +1009,18 @@ $('#listView').addEventListener('dblclick', (e) => {
 /* =====================================================================
    Экспорт
    ===================================================================== */
-function download(name, blob) {
+async function download(name, blob) {
+  if (state.status.native) {
+    try {
+      const r = await fetch(`/api/save?name=${encodeURIComponent(name)}`, {
+        method: 'POST', headers: { 'X-Token': TOKEN }, body: blob,
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (j.path) toast(j.path);
+    } catch (e) { toast(t('errGeneric', { msg: e.message })); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -1032,6 +1049,23 @@ api('status').then((s) => {
   state.status = s;
   $('#ver').textContent = t('version', { v: s.version });
   if (!s.self) $('#btnDemo').classList.add('hidden');
+  const p = s.prefs || {};
+  if (p.theme === 'dark' || p.theme === 'light') {
+    const wantDark = p.theme === 'dark';
+    if (wantDark !== isDark()) {
+      if (wantDark) document.documentElement.dataset.theme = 'dark';
+      else delete document.documentElement.dataset.theme;
+      readThemeColors();
+      syncThemeBtn();
+      G.dirty = true;
+    }
+  }
+  if (p.lang && I18N[p.lang] && p.lang !== state.lang) {
+    state.lang = p.lang;
+    langSelect.value = state.lang;
+    applyI18n();
+  }
+  syncPrefs();
 }).catch(() => {});
 applyI18n();
 resize();

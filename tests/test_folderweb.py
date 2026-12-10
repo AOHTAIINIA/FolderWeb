@@ -13,9 +13,11 @@ from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import analyzer  # noqa: E402
 import main  # noqa: E402
+import release_notes  # noqa: E402
 import winapi  # noqa: E402
 
 
@@ -246,6 +248,37 @@ class TestServerSecurity(unittest.TestCase):
         st, _, _ = self.req("POST", f"/api/bye?t={quote(main.TOKEN)}")
         self.assertEqual(st, 204)
         self.assertLess(main.LAST_PING[0], now)
+
+    def test_prefs_and_save_validation(self):
+        with tempfile.TemporaryDirectory() as td:
+            old_dir, old_path = main.DATA_DIR, main.PREFS_PATH
+            try:
+                main.DATA_DIR = td
+                main.PREFS_PATH = os.path.join(td, "prefs.json")
+                st, _, body = self.req("POST", "/api/prefs?theme=dark&lang=ja", self.auth())
+                self.assertEqual(st, 200)
+                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja"})
+                st, _, body = self.req("POST", "/api/prefs?theme=neon&lang=xx", self.auth())
+                self.assertEqual(st, 200)
+                self.assertEqual(json.loads(body), {"theme": "dark", "lang": "ja"})
+            finally:
+                main.DATA_DIR, main.PREFS_PATH = old_dir, old_path
+
+        for bad in ("evil.exe", "run.bat", "../out.png", "", "a" * 130 + ".png"):
+            st, _, _ = self.req("POST", f"/api/save?name={quote(bad)}", self.auth())
+            if bad == "../out.png":
+                self.assertEqual(st, 400)  # empty body rejected; basename sanitized to out.png
+            else:
+                self.assertEqual(st, 400, bad)
+        self.assertEqual(main.safe_filename("../my graph.png"), "my_graph.png")
+        self.assertIsNone(main.safe_filename("payload.exe"))
+
+    def test_release_notes_extract(self):
+        notes = release_notes.build_notes(f"v{main.VERSION}")
+        self.assertIn("Native Windows desktop window", notes)
+        self.assertIn("Get-FileHash", notes)
+        with self.assertRaises(ValueError):
+            release_notes.extract_section("## [1.0.0]\n- init\n", "v9.9.9")
 
 
 if __name__ == "__main__":

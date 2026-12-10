@@ -2,6 +2,20 @@
 
 All notable changes to FolderWeb are documented in this file.
 
+## [1.3.0] - 2026-12-10
+### Added
+- Native Windows desktop window via `pywebview` (built-in Microsoft Edge WebView2 runtime) instead of opening a tab in an external browser. Browser mode remains available with `--browser` or as an automatic fallback when WebView2 is missing.
+- Custom application icon in the window title bar and Windows taskbar (`SetCurrentProcessExplicitAppUserModelID` and `WM_SETICON`), plus synced dark/light native title bar via `DwmSetWindowAttribute`.
+- Persistent preferences stored in `%LOCALAPPDATA%\FolderWeb\prefs.json` so theme and language survive dynamic port changes.
+- Native Save As dialog (`POST /api/save`) for PNG and JSON exports inside the desktop window, and immediate shutdown on closing the window.
+- Release workflow now publishes the matching section from `CHANGELOG.md` and the `FolderWeb.exe` SHA-256 digest via `scripts/release_notes.py`.
+- Adaptive light/dark SVG logo and real application screenshots in `README.md` and `README.ru.md`.
+
+### Security
+- Replaced `startswith` static-path check with `unquote`, NUL/backslash rejection, and `os.path.commonpath`.
+- Moved side-effecting endpoints (`browse`, `launch`, `open`, `elevate`) to `POST`, restricted `/api/launch` to local `.exe` files, rejected UNC paths, added `Host` header validation, `hmac.compare_digest` token verification, strict `CSP` (`script-src 'self'`), `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`.
+- Scrubbed the session token from `location.search` via `history.replaceState` after storing it in `sessionStorage`.
+
 ## [1.2.0] - 2026-12-10
 ### Added
 - Dark theme (warm charcoal palette with no purple tint, neon, shadows, or gradients), saved in `localStorage` and initialized from `prefers-color-scheme`.

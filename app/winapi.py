@@ -592,3 +592,58 @@ def extract_exe_icon_png(path, size=48):
     png = _extract_icon_raw(clean, size)
     _cache_put(_icon_cache, _icon_lock, key, png, 256)
     return png
+
+
+# --- оформление нативного окна Windows ---------------------------------------
+user32.LoadImageW.argtypes = [wt.HINSTANCE, wt.LPCWSTR, wt.UINT, ctypes.c_int, ctypes.c_int, wt.UINT]
+user32.LoadImageW.restype = ctypes.c_void_p
+user32.SendMessageW.argtypes = [wt.HWND, wt.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+user32.SendMessageW.restype = ctypes.c_ssize_t
+shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [wt.LPCWSTR]
+shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+
+_window_icons = []
+
+
+def set_app_user_model_id(app_id):
+    try:
+        shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except Exception:
+        pass
+
+
+def set_window_icon(hwnd, ico_path):
+    """Ставит маленькую и большую иконки окна из .ico файла."""
+    if not hwnd or not ico_path or not os.path.isfile(ico_path):
+        return
+    WM_SETICON, IMAGE_ICON, LR_LOADFROMFILE = 0x0080, 1, 0x0010
+    for kind, size in ((0, 16), (1, 48)):
+        h = user32.LoadImageW(None, ico_path, IMAGE_ICON, size, size, LR_LOADFROMFILE)
+        if h:
+            user32.SendMessageW(int(hwnd), WM_SETICON, kind, int(h))
+            _window_icons.append(h)
+
+
+def set_window_dark_titlebar(hwnd, dark):
+    """Переключает цвет системного заголовка окна (Windows 10 1903+ и Windows 11)."""
+    if not hwnd:
+        return
+    try:
+        dwm = ctypes.WinDLL("dwmapi")
+        dwm.DwmSetWindowAttribute.argtypes = [wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
+        val = ctypes.c_int(1 if dark else 0)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (20 в Win10 2004+/Win11, 19 ранее)
+            if dwm.DwmSetWindowAttribute(int(hwnd), attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                break
+    except Exception:
+        pass
+
+
+def system_prefers_dark():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as h:
+            return winreg.QueryValueEx(h, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False

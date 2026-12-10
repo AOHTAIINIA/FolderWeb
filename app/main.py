@@ -1,7 +1,6 @@
-"""Паутина папок: локальный сервер и окно приложения.
+"""FolderWeb: нативное окно Windows (WebView2) и локальный сервер анализа.
 
-Запуск:  python main.py  [--port N] [--no-browser] [--auto-exit]
-Собранный FolderWeb.exe всегда работает с --auto-exit.
+Запуск:  FolderWeb.exe   или   python app/main.py [--port N] [--browser] [--no-browser] [--auto-exit]
 """
 import argparse
 import ctypes
@@ -9,6 +8,7 @@ import hmac
 import json
 import mimetypes
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -21,18 +21,30 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 FROZEN = getattr(sys, "frozen", False)
 HERE = os.path.dirname(os.path.abspath(__file__))
+BUNDLE = getattr(sys, "_MEIPASS", HERE)
 sys.path.insert(0, HERE)
 import analyzer  # noqa: E402
 import winapi  # noqa: E402
 
-STATIC = os.path.normpath(os.path.join(getattr(sys, "_MEIPASS", HERE), "static"))
+STATIC = os.path.normpath(os.path.join(BUNDLE, "static"))
+ICON_PATH = next(
+    (p for p in (os.path.join(BUNDLE, "icon.ico"), os.path.join(HERE, "..", "build", "icon.ico")) if os.path.isfile(p)),
+    None,
+)
+DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "FolderWeb")
+PREFS_PATH = os.path.join(DATA_DIR, "prefs.json")
+
 TOKEN = secrets.token_urlsafe(16)
 SESSIONS = {}
 SESSIONS_LOCK = threading.Lock()
 MAX_SESSIONS = 32
+MAX_SAVE_BYTES = 25 * 1024 * 1024
 LAST_PING = [time.time()]
-IDLE_TIMEOUT = 90  # сек без пинга от окна, затем выход (режим --auto-exit)
-VERSION = "1.2.0"
+IDLE_TIMEOUT = 90
+VERSION = "1.3.0"
+VALID_LANGS = {"ru", "en", "es", "pl", "uk", "zh", "ja", "ko"}
+NATIVE_WIN = [None]
+NATIVE_HWND = [0]
 
 CSP = (
     "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -70,8 +82,50 @@ def safe_static_path(url_path):
     return full if os.path.isfile(full) else None
 
 
+def safe_filename(name):
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(name or "")).lstrip(".")
+    ext = os.path.splitext(base)[1].lower()
+    if ext not in (".png", ".json") or len(base) > 120:
+        return None
+    return base
+
+
 def token_ok(value):
     return bool(value) and hmac.compare_digest(value, TOKEN)
+
+
+def load_prefs():
+    try:
+        with open(PREFS_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        out = {}
+        if d.get("theme") in ("light", "dark"):
+            out["theme"] = d["theme"]
+        if d.get("lang") in VALID_LANGS:
+            out["lang"] = d["lang"]
+        return out
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_prefs(theme=None, lang=None):
+    cur = load_prefs()
+    if theme in ("light", "dark"):
+        cur["theme"] = theme
+    if lang in VALID_LANGS:
+        cur["lang"] = lang
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(PREFS_PATH, "w", encoding="utf-8") as f:
+            json.dump(cur, f, ensure_ascii=False)
+    except OSError:
+        pass
+    return cur
+
+
+def initial_dark():
+    t = load_prefs().get("theme")
+    return t == "dark" if t else winapi.system_prefers_dark()
 
 
 def get_session(exe, reset=False, create=True):
@@ -88,21 +142,62 @@ def get_session(exe, reset=False, create=True):
         return s
 
 
+def _unwrap_dialog_result(res):
+    if isinstance(res, (list, tuple)):
+        return res[0] if res else ""
+    return res or ""
+
+
 def browse_dialog(title="Select application (.exe)", ft_prog="Programs", ft_lnk="Shortcuts", ft_all="All files"):
-    import tkinter as tk
-    from tkinter import filedialog
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
-    try:
-        path = filedialog.askopenfilename(
-            parent=root, title=title[:120],
-            filetypes=[(ft_prog[:60], "*.exe"), (ft_lnk[:60], "*.lnk"), (ft_all[:60], "*.*")])
-    finally:
-        root.destroy()
+    win = NATIVE_WIN[0]
+    if win is not None:
+        import webview
+        mode = webview.FileDialog.OPEN if hasattr(webview, "FileDialog") else webview.OPEN_DIALOG
+        ft = (f"{ft_prog[:60]} (*.exe)", f"{ft_lnk[:60]} (*.lnk)", f"{ft_all[:60]} (*.*)")
+        path = _unwrap_dialog_result(win.create_file_dialog(mode, file_types=ft))
+    else:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            path = filedialog.askopenfilename(
+                parent=root, title=title[:120],
+                filetypes=[(ft_prog[:60], "*.exe"), (ft_lnk[:60], "*.lnk"), (ft_all[:60], "*.*")])
+        finally:
+            root.destroy()
     if path and path.lower().endswith(".lnk"):
         path = resolve_lnk(path) or path
     return os.path.normpath(path) if path else ""
+
+
+def save_dialog(filename, data):
+    ext = os.path.splitext(filename)[1].lower()
+    label = "PNG image" if ext == ".png" else "JSON file"
+    win = NATIVE_WIN[0]
+    if win is not None:
+        import webview
+        mode = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
+        path = _unwrap_dialog_result(win.create_file_dialog(
+            mode, save_filename=filename, file_types=(f"{label} (*{ext})",)))
+    else:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            path = filedialog.asksaveasfilename(
+                parent=root, initialfile=filename, defaultextension=ext, filetypes=[(label, f"*{ext}")])
+        finally:
+            root.destroy()
+    if not path:
+        return None
+    norm = os.path.normpath(path)
+    with open(norm, "wb") as f:
+        f.write(data)
+    return norm
 
 
 def resolve_lnk(path):
@@ -123,7 +218,7 @@ def relaunch_as_admin():
     else:
         pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
         exe = pyw if os.path.isfile(pyw) else sys.executable
-        params = f'"{os.path.abspath(__file__)}" --auto-exit'
+        params = f'"{os.path.abspath(__file__)}"'
     return ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, None, 1) > 32
 
 
@@ -171,7 +266,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "POST" and u.path == "/api/bye":
                 if token_ok(hdr_tok) or token_ok(q.get("t", "")):
-                    # окно закрыто или перезагружается: даём 6 секунд на повторный пинг
                     LAST_PING[0] = min(LAST_PING[0], time.time() - IDLE_TIMEOUT + 6)
                 return self._send(204, b"", None)
             if method == "GET" and u.path == "/api/icon":
@@ -204,7 +298,10 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/"):
             ctype += "; charset=utf-8"
         with open(full, "rb") as f:
-            self._send(200, f.read(), ctype)
+            raw = f.read()
+        if full.endswith("index.html") and NATIVE_WIN[0] is not None and initial_dark():
+            raw = raw.replace(b'<html lang="ru">', b'<html lang="ru" data-theme="dark">', 1)
+        self._send(200, raw, ctype)
 
     def _api(self, method, name, q):
         if method == "GET":
@@ -212,7 +309,10 @@ class Handler(BaseHTTPRequestHandler):
             if name == "ping":
                 return self._send(200, {"ok": True})
             if name == "status":
-                return self._send(200, {"admin": is_admin(), "self": sys.executable, "version": VERSION, "frozen": FROZEN})
+                return self._send(200, {
+                    "admin": is_admin(), "self": sys.executable, "version": VERSION,
+                    "frozen": FROZEN, "native": NATIVE_WIN[0] is not None, "prefs": load_prefs(),
+                })
             if name == "apps":
                 return self._send(200, analyzer.running_apps())
             if name == "analyze":
@@ -240,6 +340,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, analyzer.folder_size(p))
             return self._send(404, {"error": "unknown api"})
 
+        if name == "prefs":
+            theme = q.get("theme")
+            lang = q.get("lang")
+            saved = save_prefs(theme=theme, lang=lang)
+            if theme in ("light", "dark") and NATIVE_HWND[0]:
+                winapi.set_window_dark_titlebar(NATIVE_HWND[0], theme == "dark")
+            title = (q.get("title") or "").strip()[:80]
+            if title and NATIVE_WIN[0] is not None:
+                try:
+                    NATIVE_WIN[0].set_title(title)
+                except Exception:
+                    pass
+            return self._send(200, saved)
+        if name == "save":
+            fname = safe_filename(q.get("name", ""))
+            if not fname:
+                return self._send(400, {"error": "invalid filename"})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self._send(400, {"error": "invalid length"})
+            if length <= 0 or length > MAX_SAVE_BYTES:
+                return self._send(413 if length > MAX_SAVE_BYTES else 400, {"error": "invalid payload size"})
+            data = self.rfile.read(length)
+            saved_path = save_dialog(fname, data)
+            return self._send(200, {"path": saved_path or ""})
         if name == "browse":
             return self._send(200, {"path": browse_dialog(
                 q.get("title") or "Select application (.exe)",
@@ -255,7 +381,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if name == "elevate":
             if relaunch_as_admin():
-                threading.Timer(1.5, lambda: os._exit(0)).start()
+                threading.Timer(0.8, lambda: os._exit(0)).start()
                 return self._send(200, {"ok": True})
             return self._send(400, {"error": "elevation canceled"})
         if name == "open":
@@ -285,28 +411,69 @@ def find_app_browser():
     return next((c for c in cands if c and os.path.isfile(c)), None)
 
 
+def run_native_window(url):
+    import webview
+    winapi.set_app_user_model_id("AOHTAIINIA.FolderWeb.1")
+    dark = initial_dark()
+    bg = "#141311" if dark else "#ebe6da"
+    storage = os.path.join(DATA_DIR, "webview")
+    os.makedirs(storage, exist_ok=True)
+    win = webview.create_window("FolderWeb", url, width=1460, height=900, min_size=(820, 620), background_color=bg)
+    NATIVE_WIN[0] = win
+
+    def apply_chrome():
+        try:
+            hwnd = win.native.Handle.ToInt64() if win.native else 0
+            if hwnd:
+                NATIVE_HWND[0] = hwnd
+                winapi.set_window_icon(hwnd, ICON_PATH)
+                winapi.set_window_dark_titlebar(hwnd, dark)
+        except Exception:
+            pass
+
+    win.events.shown += apply_chrome
+    win.events.loaded += apply_chrome
+    webview.start(gui="edgechromium", private_mode=False, storage_path=storage, icon=ICON_PATH)
+
+
+def open_in_browser(url):
+    b = find_app_browser()
+    if b:
+        prof = os.path.join(DATA_DIR, "browser")
+        subprocess.Popen([b, f"--app={url}", f"--user-data-dir={prof}", "--window-size=1500,920",
+                          "--no-first-run", "--no-default-browser-check"])
+    else:
+        webbrowser.open(url)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0)
-    ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--auto-exit", action="store_true", help="выйти, когда окно закрыто")
+    ap.add_argument("--browser", action="store_true", help="открыть в браузере вместо отдельного окна")
+    ap.add_argument("--no-browser", action="store_true", help="запустить только локальный сервер")
+    ap.add_argument("--auto-exit", action="store_true", help="выйти, когда окно браузера закрыто")
     args = ap.parse_args()
-    auto_exit = args.auto_exit or FROZEN
 
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={TOKEN}"
-    print("Паутина папок запущена:", url, flush=True)
+    print("FolderWeb:", url, flush=True)
 
-    if not args.no_browser:
-        b = find_app_browser()
-        if b:
-            prof = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "FolderWeb", "browser")
-            subprocess.Popen([b, f"--app={url}", f"--user-data-dir={prof}", "--window-size=1500,920",
-                              "--no-first-run", "--no-default-browser-check"])
-        else:
-            webbrowser.open(url)
+    if not args.no_browser and not args.browser:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            run_native_window(url)
+            srv.shutdown()
+            os._exit(0)
+        except Exception:
+            NATIVE_WIN[0] = None
+            NATIVE_HWND[0] = 0
+            open_in_browser(url)
+            args.auto_exit = True
+    elif args.browser:
+        open_in_browser(url)
+        args.auto_exit = args.auto_exit or FROZEN
 
-    if auto_exit:
+    if args.auto_exit:
         def watchdog():
             while True:
                 time.sleep(3)
