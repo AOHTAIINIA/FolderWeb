@@ -54,8 +54,8 @@ python -m unittest discover -s tests -v
 ## Публикация релиза на GitHub
 Обновите `VERSION` в `app/main.py`, `build/version_info.txt` и добавьте раздел `## [X.Y.Z]` в [CHANGELOG.md](CHANGELOG.md). После отправки тега `vX.Y.Z` workflow `.github/workflows/release.yml` сам прогонит проверки, соберёт `FolderWeb.exe`, посчитает `SHA256SUMS.txt` и вставит нужный блок из `CHANGELOG.md` прямо в описание релиза:
 ```powershell
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.3.5
+git push origin v1.3.5
 ```
 
 ## Ограничения и приватность

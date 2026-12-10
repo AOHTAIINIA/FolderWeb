@@ -61,8 +61,8 @@ python -m unittest discover -s tests -v
 ## Creating a GitHub release
 Update `VERSION` in `app/main.py`, `build/version_info.txt`, and add a matching `## [X.Y.Z]` section to [CHANGELOG.md](CHANGELOG.md). Pushing tag `vX.Y.Z` triggers `.github/workflows/release.yml`, which runs all checks, builds `FolderWeb.exe`, generates `SHA256SUMS.txt`, copies the matching section of `CHANGELOG.md` into the release description, and publishes the GitHub Release:
 ```powershell
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.3.5
+git push origin v1.3.5
 ```
 
 ## Notes and privacy

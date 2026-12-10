@@ -278,8 +278,9 @@ class TestServerSecurity(unittest.TestCase):
 
     def test_release_notes_extract(self):
         notes = release_notes.build_notes(f"v{main.VERSION}")
-        self.assertIn("Native Windows desktop window", notes)
+        self.assertIn("### ", notes)
         self.assertIn("Get-FileHash", notes)
+        self.assertIn("Native Windows desktop window", release_notes.build_notes("v1.3.0"))
         with self.assertRaises(ValueError):
             release_notes.extract_section("## [1.0.0]\n- init\n", "v9.9.9")
 
